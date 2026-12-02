@@ -44,7 +44,7 @@ export function StatCard({
   return (
     <Card
       className={cn(
-        'gap-1.5 p-3 shadow-card sm:gap-2 sm:p-4',
+        '@container min-w-0 gap-1.5 p-3 shadow-card sm:gap-2 sm:p-4',
         tone && TONES[tone].card,
         placeholder && 'border-dashed bg-card/60 shadow-none',
         className,
@@ -69,7 +69,8 @@ export function StatCard({
       {isLoading ? (
         <Skeleton className="h-8 w-24" />
       ) : (
-        <p className="tabular text-xl font-semibold break-words text-primary sm:text-2xl">
+        // Money must never wrap mid-number: keep it on one line and scale the size to the card's own width.
+        <p className="tabular text-lg leading-tight font-semibold whitespace-nowrap text-primary @[11rem]:text-xl @[15rem]:text-2xl">
           {value ?? <span aria-label="No data yet">—</span>}
         </p>
       )}

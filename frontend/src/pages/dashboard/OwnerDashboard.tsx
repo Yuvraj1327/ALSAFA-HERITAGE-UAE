@@ -116,7 +116,7 @@ function BalanceCards({ b, loading }: { b?: OwnerDashboardData['balances']; load
     ['POS Pending', b?.pos_pending],
   ]
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4">
       {items.map(([label, v]) => (
         <StatCard
           key={label}
@@ -490,10 +490,16 @@ export function OwnerDashboard() {
                 icon={Wallet}
                 isLoading={loading}
                 value={
-                  d?.balances.enbd && d.balances.adcb
-                    ? `${formatAED(d.balances.enbd)} / ${formatAED(d.balances.adcb)}`
-                    : undefined
+                  d?.balances.enbd && d.balances.adcb ? (
+                    <span className="flex flex-col">
+                      <span>{formatAED(d.balances.enbd)}</span>
+                      <span className="text-base text-muted-foreground">
+                        {formatAED(d.balances.adcb)}
+                      </span>
+                    </span>
+                  ) : undefined
                 }
+                description="ENBD (top) · ADCB (bottom)"
               />
             </div>
           </SectionCard>

@@ -55,8 +55,12 @@ export function QuickActions({ className }: { className?: string }) {
   const visible = ACTIONS.filter((a) => can(a.module, a.action))
   if (visible.length === 0) return null
   return (
-    <SectionCard title="Quick Actions" className={className}>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+    <SectionCard
+      title="Quick Actions"
+      className={cn('flex flex-col', className)}
+      contentClassName="flex-1"
+    >
+      <div className="grid h-full auto-rows-fr grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-2">
         {visible.map(({ label, to, icon: Icon, tone }) => (
           <Link
             key={to}
