@@ -46,6 +46,8 @@ interface DataTableProps<T> {
   emptyTitle?: string
   emptyDescription?: string
   emptyIcon?: LucideIcon
+  /** Slim one-row empty state, for pages that stack several tables (most of which are often empty). */
+  emptyCompact?: boolean
   skeletonRows?: number
   className?: string
 }
@@ -67,13 +69,21 @@ export function DataTable<T>({
   emptyTitle = 'Nothing to show',
   emptyDescription,
   emptyIcon,
+  emptyCompact = false,
   skeletonRows = 4,
   className,
 }: DataTableProps<T>) {
   const wide = useMediaQuery(TABLE_MIN_WIDTH, true)
   if (error) return <ErrorState error={error} onRetry={onRetry} />
   if (!isLoading && (!rows || rows.length === 0)) {
-    return <EmptyState title={emptyTitle} description={emptyDescription} icon={emptyIcon} />
+    return (
+      <EmptyState
+        title={emptyTitle}
+        description={emptyDescription}
+        icon={emptyIcon}
+        compact={emptyCompact}
+      />
+    )
   }
   if (!wide) {
     return (
@@ -121,7 +131,10 @@ export function DataTable<T>({
                   {columns.map((c) => (
                     <TableCell
                       key={c.key}
-                      className={cn(c.align === 'right' && 'tabular text-right', c.className)}
+                      className={cn(
+                        c.align === 'right' && 'tabular text-right whitespace-nowrap',
+                        c.className,
+                      )}
                     >
                       {c.cell(row)}
                     </TableCell>

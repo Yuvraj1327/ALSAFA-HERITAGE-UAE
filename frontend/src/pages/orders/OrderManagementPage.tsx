@@ -119,6 +119,7 @@ export function OrderManagementPage() {
             showBranch={canChoose}
             emptyTitle="Nothing here"
             emptyDescription="No orders in this group right now."
+            emptyCompact
           />
         </SectionCard>
       ))}

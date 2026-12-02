@@ -6,6 +6,19 @@ import { aed } from './order-format'
 import { OrderRowActions } from './OrderRowActions'
 import { OrderStatusBadge, PaymentStatusBadge } from './order-ui'
 
+/** Date on one line, time below it, so a timestamp never wraps mid-date. */
+function renderWhen(iso: string | null | undefined) {
+  const text = formatDateTime(iso)
+  const at = text.lastIndexOf(', ')
+  if (at < 0) return <span className="text-muted-foreground">{text}</span>
+  return (
+    <div className="grid whitespace-nowrap">
+      <span>{text.slice(0, at)}</span>
+      <span className="text-xs text-muted-foreground">{text.slice(at + 2)}</span>
+    </div>
+  )
+}
+
 /** Same wording everywhere an order is listed, so the dashboard, search and operations screens agree. */
 export function orderColumns(opts: {
   showBranch: boolean
@@ -16,6 +29,7 @@ export function orderColumns(opts: {
     {
       key: 'order_no',
       header: 'Order',
+      className: 'whitespace-nowrap',
       cell: (o) => (
         <div className="grid">
           <Link
@@ -53,8 +67,8 @@ export function orderColumns(opts: {
       header: 'Service',
       cell: (o) => `${o.category} · ${o.service_type}`,
     },
-    { key: 'pickup', header: 'Pickup', cell: (o) => formatDateTime(o.pickup_at) },
-    { key: 'delivery', header: 'Delivery', cell: (o) => formatDateTime(o.delivery_at) },
+    { key: 'pickup', header: 'Pickup', cell: (o) => renderWhen(o.pickup_at) },
+    { key: 'delivery', header: 'Delivery', cell: (o) => renderWhen(o.delivery_at) },
     { key: 'status', header: 'Status', cell: (o) => <OrderStatusBadge status={o.status} /> },
     {
       key: 'payment',

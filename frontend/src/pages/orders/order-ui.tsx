@@ -37,6 +37,7 @@ export function OrderTable({
   rowActions = false,
   emptyTitle = 'No orders to show',
   emptyDescription,
+  emptyCompact,
 }: {
   rows: OrderRow[] | undefined
   caption: string
@@ -48,6 +49,7 @@ export function OrderTable({
   rowActions?: boolean
   emptyTitle?: string
   emptyDescription?: string
+  emptyCompact?: boolean
 }) {
   return (
     <DataTable
@@ -60,6 +62,7 @@ export function OrderTable({
       onRetry={onRetry}
       emptyTitle={emptyTitle}
       emptyDescription={emptyDescription}
+      emptyCompact={emptyCompact}
     />
   )
 }
