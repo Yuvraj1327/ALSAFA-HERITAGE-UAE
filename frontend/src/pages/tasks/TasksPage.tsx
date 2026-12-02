@@ -26,6 +26,7 @@ import { useAssignees, useTasks, useTaskSummary } from '@/hooks/use-tasks'
 import { TASK_STATUSES, type Task, type TaskStatus } from '@/schemas/tasks'
 import type { TaskFilters } from '@/services/tasks.service'
 import { TaskDialog } from './TaskDialog'
+import { TaskRowActions } from './TaskRowActions'
 import { dueLabel } from './helpers'
 import { TaskStatusBadge, TimingBadge } from './shared'
 
@@ -122,6 +123,12 @@ export function TasksPage() {
     { key: 'd', header: 'Due date', cell: (r) => dueLabel(r.due_date) },
     { key: 'tm', header: 'Timing', cell: (r) => <TimingBadge task={r} /> },
     { key: 's', header: 'Status', cell: (r) => <TaskStatusBadge status={r.status} /> },
+    {
+      key: 'actions',
+      header: 'Actions',
+      kind: 'actions',
+      cell: (r) => <TaskRowActions task={r} />,
+    },
   ]
 
   return (

@@ -33,6 +33,9 @@ export interface EmployeeFilters {
   q?: string
   branch_id?: string
   status?: EmploymentStatus
+  /** Restore view: only archived employees. Without it (or include_archived) archived rows are hidden. */
+  archived_only?: boolean
+  include_archived?: boolean
   sort: 'name' | 'branch' | 'role' | 'salary' | 'status' | 'created'
   desc: boolean
   page: number
@@ -72,6 +75,8 @@ export const correctLeave = (id: string, b: { leave_start: string; reason: strin
 export const archiveEmployee = async (id: string, reason: string) => {
   await apiClient.post(`/employees/${id}/archive`, { reason })
 }
+export const restoreEmployee = (id: string, reason: string) =>
+  send('post', `/employees/${id}/restore`, employeeDetailSchema, { reason })
 
 /* ---------- visas & passports ---------- */
 export interface ComplianceFilters {
@@ -99,6 +104,8 @@ export interface LicenseFilters {
   q?: string
   branch_id?: string
   status?: string
+  archived_only?: boolean
+  include_archived?: boolean
   sort: 'expiry' | 'branch' | 'number' | 'fee'
   desc: boolean
   page: number
@@ -134,6 +141,8 @@ export const listRenewals = (id: string) =>
 export const archiveLicense = async (id: string, reason: string) => {
   await apiClient.post(`/trade-licenses/${id}/archive`, { reason })
 }
+export const restoreLicense = (id: string, reason: string) =>
+  send('post', `/trade-licenses/${id}/restore`, licenseDetailSchema, { reason })
 
 /* ---------- alerts ---------- */
 export const getComplianceAlerts = () => get('/compliance/alerts', alertFeedSchema)

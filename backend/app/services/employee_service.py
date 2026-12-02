@@ -16,6 +16,7 @@ from app.schemas.hr import (
     EmployeeUpdate,
     LeaveSummary,
     LeaveUpdateIn,
+    RestoreIn,
     ReturnIn,
     StatusChangeIn,
 )
@@ -56,10 +57,20 @@ class EmployeeService(HrCore):
         desc: bool,
         page: int,
         page_size: int,
+        archived_only: bool = False,
     ) -> EmployeePage:
         today = dubai_today()
         rows, total = self.hr.employees(
-            today, q, branch_id, status, include_archived, sort, desc, page, page_size
+            today,
+            q,
+            branch_id,
+            status,
+            include_archived,
+            sort,
+            desc,
+            page,
+            page_size,
+            archived_only,
         )
         return EmployeePage(
             items=[self._out(r, today) for r in rows], total=total, page=page, page_size=page_size
@@ -178,6 +189,21 @@ class EmployeeService(HrCore):
             self.session.commit()
 
         self.run(work)
+
+    def restore(self, id_: uuid.UUID, body: RestoreIn) -> EmployeeDetail:
+        """Un-archive. Nothing else about the employee changes; the archive reason stays in the audit log."""
+
+        def work() -> None:
+            self.hr.lock(HR_LOCK)
+            row = self._load(id_, dubai_today(), for_update=True)
+            if row["archived_at"] is None:
+                raise ConflictError("This employee is not archived", code="not_archived")
+            self.hr.set_reason(body.reason)
+            self.hr.restore_employee(id_)
+            self.session.commit()
+
+        self.run(work)
+        return self.detail(id_)
 
     # ---- transitions (called inside a locked transaction) --------------------------------------------------
     @staticmethod

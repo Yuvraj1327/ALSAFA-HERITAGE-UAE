@@ -16,6 +16,7 @@ import { AGREEMENT_STATUSES, type Agreement, type AgreementStatus } from '@/sche
 import type { AgreementFilters } from '@/services/rentals.service'
 import { formatAED, formatDate } from '@/utils/format'
 import { AgreementDialog } from './AgreementDialog'
+import { AgreementRowActions } from './AgreementRowActions'
 import { endText } from './helpers'
 import { AgreementBadge } from './shared'
 
@@ -96,6 +97,12 @@ export function RentalsPage() {
           ) : null}
         </span>
       ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      kind: 'actions',
+      cell: (r) => <AgreementRowActions agreement={r} />,
     },
   ]
   const upcomingColumns: DataTableColumn<Agreement>[] = [

@@ -1,7 +1,9 @@
 import { Ban, ChevronLeft, ChevronRight, Pencil } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Can } from '@/auth/permission-guards'
+import { usePermissions } from '@/auth/use-permissions'
 import { ConfirmDialog } from '@/components/common/confirm-dialog'
 import { SectionCard } from '@/components/common/section-card'
 import { FormDatePicker } from '@/components/forms/form-date-picker'
@@ -10,7 +12,7 @@ import { PageContainer } from '@/components/layout/page-container'
 import { ReportsTable } from '@/components/reporting/reports-table'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { useDailyReports, useVoidDailyReport } from '@/hooks/use-reports'
+import { useDailyReport, useDailyReports, useVoidDailyReport } from '@/hooks/use-reports'
 import { toApiError } from '@/lib/errors'
 import type { DailyReport } from '@/schemas/reports'
 import { dubaiToday } from '@/utils/format'
@@ -31,6 +33,22 @@ export function DailyReportsPage() {
   const [reasonError, setReasonError] = useState<string | null>(null)
   const voidReport = useVoidDailyReport()
   const [editing, setEditing] = useState<DailyReport | null>(null)
+  // "?edit=<report id>" (the Shop Expenses tab links here) opens the same Edit dialog as the Edit button. Only a
+  // user who may edit reports (Owner) loads it; anyone else just sees the page. The API checks the permission too.
+  const [params, setParams] = useSearchParams()
+  const { can } = usePermissions()
+  const editId = params.get('edit')
+  const linked = useDailyReport(editId && can('daily_reports', 'update') ? editId : null)
+  const dialogReport = editing ?? (editId ? (linked.data ?? null) : null)
+  const closeEdit = (open: boolean) => {
+    if (open) return
+    setEditing(null)
+    if (editId) {
+      const next = new URLSearchParams(params)
+      next.delete('edit')
+      setParams(next, { replace: true })
+    }
+  }
 
   const filters = {
     page,
@@ -181,7 +199,12 @@ export function DailyReportsPage() {
         </div>
       </SectionCard>
 
-      <EditReportDialog report={editing} onOpenChange={(o) => !o && setEditing(null)} />
+      {editId && linked.isError ? (
+        <p role="alert" className="text-sm text-destructive">
+          That report could not be opened. It may have been voided; pick it from the history below.
+        </p>
+      ) : null}
+      <EditReportDialog report={dialogReport} onOpenChange={closeEdit} />
 
       <ConfirmDialog
         open={voiding !== null}

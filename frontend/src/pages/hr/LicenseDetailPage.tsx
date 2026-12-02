@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Archive, ArrowLeft, Loader2, Pencil, RefreshCw } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, Loader2, Pencil, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -23,7 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { useArchiveLicense, useLicense, useRenewLicense } from '@/hooks/use-hr'
+import { useArchiveLicense, useLicense, useRenewLicense, useRestoreLicense } from '@/hooks/use-hr'
 import { toApiError } from '@/lib/errors'
 import { aedAmountSchema } from '@/schemas/common'
 import type { License, Renewal } from '@/schemas/hr'
@@ -109,9 +109,11 @@ export function LicenseDetailPage() {
   const navigate = useNavigate()
   const detail = useLicense(id)
   const archive = useArchiveLicense()
+  const restore = useRestoreLicense()
   const [editing, setEditing] = useState(false)
   const [renewing, setRenewing] = useState(false)
   const [archiving, setArchiving] = useState(false)
+  const [restoring, setRestoring] = useState(false)
 
   if (detail.isLoading) return <LoadingState label="Loading licence…" />
   if (detail.error || !detail.data)
@@ -179,7 +181,13 @@ export function LicenseDetailPage() {
               <Archive aria-hidden /> Archive
             </Button>
           </div>
-        ) : null}
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => setRestoring(true)}>
+              <ArchiveRestore aria-hidden /> Restore licence
+            </Button>
+          </div>
+        )}
       </Can>
 
       {l.notes ? (
@@ -218,6 +226,19 @@ export function LicenseDetailPage() {
           {renewing ? <RenewForm license={l} onDone={() => setRenewing(false)} /> : null}
         </DialogContent>
       </Dialog>
+      {restoring ? (
+        <ActionDialog
+          open
+          onOpenChange={(o) => !o && setRestoring(false)}
+          title="Restore this licence?"
+          description="The licence is active again: back in lists, fees due and alerts. It cannot be restored while another active licence uses the same number."
+          confirmLabel="Restore"
+          onSubmit={async (v) => {
+            await restore.mutateAsync({ id, reason: v.reason })
+            toast.success('Licence restored')
+          }}
+        />
+      ) : null}
       {archiving ? (
         <ActionDialog
           open

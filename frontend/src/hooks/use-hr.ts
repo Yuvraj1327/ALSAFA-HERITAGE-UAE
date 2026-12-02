@@ -52,6 +52,8 @@ export const useCorrectLeave = () =>
   )
 export const useArchiveEmployee = () =>
   useHrMutation((v: { id: string; reason: string }) => api.archiveEmployee(v.id, v.reason))
+export const useRestoreEmployee = () =>
+  useHrMutation((v: { id: string; reason: string }) => api.restoreEmployee(v.id, v.reason))
 
 /* ---------- visas & passports ---------- */
 export const useComplianceSummary = () =>
@@ -97,6 +99,8 @@ export const useRenewLicense = () =>
   useHrMutation((v: { id: string; body: api.RenewPayload }) => api.renewLicense(v.id, v.body))
 export const useArchiveLicense = () =>
   useHrMutation((v: { id: string; reason: string }) => api.archiveLicense(v.id, v.reason))
+export const useRestoreLicense = () =>
+  useHrMutation((v: { id: string; reason: string }) => api.restoreLicense(v.id, v.reason))
 
 /* ---------- alerts (Owner only: Branch Users never call this) ---------- */
 export const useComplianceAlerts = (enabled: boolean) =>

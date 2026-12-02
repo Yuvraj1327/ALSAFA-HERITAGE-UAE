@@ -1,4 +1,4 @@
-import { Archive, ArrowLeft, Pencil, Plane, UserCheck, UserX } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, Pencil, Plane, UserCheck, UserX } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -11,6 +11,7 @@ import { PageContainer } from '@/components/layout/page-container'
 import { Button } from '@/components/ui/button'
 import {
   useArchiveEmployee,
+  useRestoreEmployee,
   useChangeStatus,
   useCorrectLeave,
   useEmployee,
@@ -21,7 +22,8 @@ import { formatAED, formatDate, dubaiToday } from '@/utils/format'
 import { EmployeeDialog } from './EmployeeDialog'
 import { ActionDialog, ChangeHistory, EmploymentBadge, ExpiryBadge, LeaveBadge } from './shared'
 
-type Action = 'leave' | 'return' | 'cancel' | 'correct' | 'archive' | 'visa' | 'passport' | null
+type Action =
+  'leave' | 'return' | 'cancel' | 'correct' | 'archive' | 'restore' | 'visa' | 'passport' | null
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -40,6 +42,7 @@ export function EmployeeDetailPage() {
   const back = useReturnToWork()
   const correct = useCorrectLeave()
   const archive = useArchiveEmployee()
+  const restore = useRestoreEmployee()
   const expiry = useUpdateExpiry()
   const [editing, setEditing] = useState(false)
   const [action, setAction] = useState<Action>(null)
@@ -136,7 +139,13 @@ export function EmployeeDetailPage() {
               <Archive aria-hidden /> Archive
             </Button>
           </div>
-        ) : null}
+        ) : (
+          <div className="flex flex-wrap gap-2" aria-label="Archive actions">
+            <Button onClick={() => setAction('restore')}>
+              <ArchiveRestore aria-hidden /> Restore employee
+            </Button>
+          </div>
+        )}
       </Can>
 
       {e.leave ? (
@@ -306,6 +315,19 @@ export function EmployeeDetailPage() {
             await archive.mutateAsync({ id, reason: v.reason })
             toast.success('Employee archived')
             navigate('/employees')
+          }}
+        />
+      ) : null}
+      {action === 'restore' ? (
+        <ActionDialog
+          open
+          onOpenChange={close}
+          title="Restore this employee?"
+          description={`The employee becomes active again: back in lists, payroll and alerts. The archive reason ("${e.archive_reason ?? '—'}") stays in the history.`}
+          confirmLabel="Restore"
+          onSubmit={async (v) => {
+            await restore.mutateAsync({ id, reason: v.reason })
+            toast.success('Employee restored')
           }}
         />
       ) : null}

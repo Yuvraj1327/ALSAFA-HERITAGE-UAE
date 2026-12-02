@@ -91,6 +91,12 @@ class ArchiveIn(Strict):
     reason: str = Field(min_length=3, max_length=500)
 
 
+class RestoreIn(Strict):
+    """Restoring an archived employee / licence needs a reason, like archiving (it goes to the audit log)."""
+
+    reason: str = Field(min_length=3, max_length=500)
+
+
 class LeaveOut(BaseModel):
     leave_start: date
     limit_date: date

@@ -1,4 +1,7 @@
+import { Pencil } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Can } from '@/auth/permission-guards'
 import { DataTable, type DataTableColumn } from '@/components/common/data-table'
 import { Pagination } from '@/components/common/pagination'
 import { SectionCard } from '@/components/common/section-card'
@@ -9,6 +12,7 @@ import { FormDatePicker } from '@/components/forms/form-date-picker'
 import { FormInput } from '@/components/forms/form-input'
 import { FormSelect } from '@/components/forms/form-select'
 import { useBranchContext } from '@/components/layout/branch-context'
+import { Button } from '@/components/ui/button'
 import { useShopExpenses, useShopSummary, useSuppliers } from '@/hooks/use-finance'
 import { EXPENSE_CATEGORIES, PAYMENT_STATUSES } from '@/schemas/reports'
 import type { ShopExpenseRow, ShopGroup } from '@/schemas/finance'
@@ -85,6 +89,24 @@ export function ShopExpensesTab() {
     { key: 'p', header: 'Paid', align: 'right', cell: (r) => formatAED(r.amount_paid) },
     { key: 'o', header: 'Outstanding', align: 'right', cell: (r) => formatAED(r.outstanding) },
     { key: 'r', header: 'Remarks', cell: (r) => r.remarks ?? '—', className: 'max-w-48 truncate' },
+    {
+      // Shop expenses are lines of a daily report, so they are corrected in that report (Owner only, with a reason).
+      key: 'actions',
+      header: 'Actions',
+      kind: 'actions',
+      cell: (r) => (
+        <Can module="daily_reports" action="update">
+          <Button variant="outline" size="sm" asChild>
+            <Link
+              to={`/daily-reports?edit=${r.report_id}`}
+              aria-label={`Edit daily report ${r.branch_name} ${r.expense_date}`}
+            >
+              <Pencil aria-hidden /> Edit in Daily Report
+            </Link>
+          </Button>
+        </Can>
+      ),
+    },
   ]
 
   const groupColumns = (first: string): DataTableColumn<ShopGroup>[] => [

@@ -15,6 +15,7 @@ from app.schemas.hr import (
     LicenseUpdate,
     RenewalOut,
     RenewIn,
+    RestoreIn,
 )
 from app.services.hr_core import HR_LOCK, HrCore, license_dict, need_reason, not_found
 from app.utils.time import dubai_today
@@ -49,9 +50,19 @@ class LicenseService(HrCore):
         desc: bool,
         page: int,
         page_size: int,
+        archived_only: bool = False,
     ) -> LicensePage:
         rows, total = self.hr.licenses(
-            dubai_today(), q, branch_id, status, include_archived, sort, desc, page, page_size
+            dubai_today(),
+            q,
+            branch_id,
+            status,
+            include_archived,
+            sort,
+            desc,
+            page,
+            page_size,
+            archived_only,
         )
         return LicensePage(
             items=[self._out(r) for r in rows], total=total, page=page, page_size=page_size
@@ -157,3 +168,23 @@ class LicenseService(HrCore):
             self.session.commit()
 
         self.run(work)
+
+    def restore(self, id_: uuid.UUID, body: RestoreIn) -> LicenseDetail:
+        """Un-archive. Refused while another live licence holds the same number (only one live licence per number)."""
+
+        def work() -> None:
+            self.hr.lock(HR_LOCK)
+            row = self._load(id_, for_update=True)
+            if row["archived_at"] is None:
+                raise ConflictError("This licence is not archived", code="not_archived")
+            if self.hr.license_number_in_use(row["license_no"], id_):
+                raise ConflictError(
+                    "Another licence now uses this number; it cannot be restored while that one is active",
+                    code="duplicate_license",
+                )
+            self.hr.set_reason(body.reason)
+            self.hr.restore_license(id_)
+            self.session.commit()
+
+        self.run(work)
+        return self.detail(id_)

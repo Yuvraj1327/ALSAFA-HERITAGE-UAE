@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Can } from '@/auth/permission-guards'
 import { DataTable, type DataTableColumn } from '@/components/common/data-table'
 import { Pagination } from '@/components/common/pagination'
+import { StatusBadge } from '@/components/common/status-badge'
 import { StatCard } from '@/components/common/stat-card'
 import { FormInput } from '@/components/forms/form-input'
 import { FormSelect } from '@/components/forms/form-select'
@@ -15,6 +16,7 @@ import type { License } from '@/schemas/hr'
 import type { LicenseFilters } from '@/services/hr.service'
 import { formatAED, formatDate } from '@/utils/format'
 import { LicenseDialog } from './LicenseDialog'
+import { LicenseRowActions } from './LicenseRowActions'
 import { ExpiryBadge } from './shared'
 
 const PAGE_SIZE = 25
@@ -34,6 +36,7 @@ export function TradeLicensesPage() {
   const [branch, setBranch] = useState('all')
   const [status, setStatus] = useState('all')
   const [sortKey, setSortKey] = useState('expiry')
+  const [show, setShow] = useState<'active' | 'archived' | 'all'>('active')
   const [page, setPage] = useState(1)
   const [adding, setAdding] = useState(false)
   const sort = SORTS.find((s) => s.value === sortKey) ?? SORTS[0]!
@@ -45,6 +48,8 @@ export function TradeLicensesPage() {
     ...(q.trim() ? { q: q.trim() } : {}),
     ...(branch !== 'all' ? { branch_id: branch } : {}),
     ...(status !== 'all' ? { status } : {}),
+    ...(show === 'archived' ? { archived_only: true } : {}),
+    ...(show === 'all' ? { include_archived: true } : {}),
   })
   const reset =
     <T,>(set: (v: T) => void) =>
@@ -60,12 +65,15 @@ export function TradeLicensesPage() {
       key: 'b',
       header: 'Branch',
       cell: (r) => (
-        <Link
-          to={`/trade-licenses/${r.id}`}
-          className="font-medium text-primary underline-offset-4 hover:underline"
-        >
-          {r.branch_name}
-        </Link>
+        <span className="inline-flex flex-wrap items-center gap-2">
+          <Link
+            to={`/trade-licenses/${r.id}`}
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {r.branch_name}
+          </Link>
+          {r.archived ? <StatusBadge status="neutral">Archived</StatusBadge> : null}
+        </span>
       ),
     },
     { key: 'n', header: 'Licence no.', cell: (r) => r.license_no },
@@ -78,6 +86,12 @@ export function TradeLicensesPage() {
     },
     { key: 'f', header: 'Renewal fee', align: 'right', cell: (r) => formatAED(r.renewal_fee) },
     { key: 'r', header: 'Renewals', align: 'right', cell: (r) => r.renewal_count },
+    {
+      key: 'actions',
+      header: 'Actions',
+      kind: 'actions',
+      cell: (r) => <LicenseRowActions license={r} />,
+    },
   ]
 
   return (
@@ -116,7 +130,7 @@ export function TradeLicensesPage() {
       </div>
 
       <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div className="relative">
             <FormInput
               label="Search"
@@ -156,6 +170,16 @@ export function TradeLicensesPage() {
             value={sortKey}
             onValueChange={reset(setSortKey)}
             options={SORTS.map((x) => ({ value: x.value, label: x.label }))}
+          />
+          <FormSelect
+            label="Show"
+            value={show}
+            onValueChange={(v) => reset(setShow)(v as 'active' | 'archived' | 'all')}
+            options={[
+              { value: 'active', label: 'Active licences' },
+              { value: 'archived', label: 'Archived licences' },
+              { value: 'all', label: 'Active and archived' },
+            ]}
           />
         </div>
         <DataTable

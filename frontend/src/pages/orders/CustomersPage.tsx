@@ -14,6 +14,7 @@ import { useCustomers } from '@/hooks/use-orders'
 import { formatDate } from '@/utils/format'
 import { aed } from './order-format'
 import { CustomerDialog } from './CustomerDialog'
+import { CustomerRowActions } from './CustomerRowActions'
 
 /** Customers of the branches the user may see. Search by name or mobile. */
 export function CustomersPage() {
@@ -125,6 +126,12 @@ export function CustomersPage() {
             key: 'last',
             header: 'Last order',
             cell: (c) => (c.last_order_date ? formatDate(c.last_order_date) : '—'),
+          },
+          {
+            key: 'actions',
+            header: 'Actions',
+            kind: 'actions' as const,
+            cell: (c) => <CustomerRowActions customer={c} />,
           },
         ]}
       />

@@ -3,10 +3,15 @@ import type { DataTableColumn } from '@/components/common/data-table'
 import type { OrderRow } from '@/schemas/orders'
 import { formatDateTime } from '@/utils/format'
 import { aed } from './order-format'
+import { OrderRowActions } from './OrderRowActions'
 import { OrderStatusBadge, PaymentStatusBadge } from './order-ui'
 
 /** Same wording everywhere an order is listed, so the dashboard, search and operations screens agree. */
-export function orderColumns(opts: { showBranch: boolean }): DataTableColumn<OrderRow>[] {
+export function orderColumns(opts: {
+  showBranch: boolean
+  /** Add the row-action menu (Orders list only). */
+  rowActions?: boolean
+}): DataTableColumn<OrderRow>[] {
   const cols: DataTableColumn<OrderRow>[] = [
     {
       key: 'order_no',
@@ -59,5 +64,12 @@ export function orderColumns(opts: { showBranch: boolean }): DataTableColumn<Ord
     { key: 'total', header: 'Total', align: 'right', cell: (o) => aed(o.final_payable) },
     { key: 'outstanding', header: 'Outstanding', align: 'right', cell: (o) => aed(o.outstanding) },
   )
+  if (opts.rowActions)
+    cols.push({
+      key: 'actions',
+      header: 'Actions',
+      kind: 'actions',
+      cell: (o) => <OrderRowActions order={o} />,
+    })
   return cols
 }

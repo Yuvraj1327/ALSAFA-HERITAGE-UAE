@@ -64,6 +64,11 @@ export async function listDailyReports(filters: ReportFilters): Promise<DailyRep
   return dailyReportPageSchema.parse(data)
 }
 
+export async function getDailyReport(id: string): Promise<DailyReport> {
+  const { data } = await apiClient.get<unknown>(`/daily-reports/${id}`)
+  return dailyReportSchema.parse(data)
+}
+
 export async function voidDailyReport(id: string, reason: string): Promise<void> {
   await apiClient.post(`/daily-reports/${id}/void`, { reason })
 }

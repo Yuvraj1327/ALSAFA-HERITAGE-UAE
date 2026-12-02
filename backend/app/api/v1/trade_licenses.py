@@ -15,6 +15,7 @@ from app.schemas.hr import (
     LicenseUpdate,
     RenewalOut,
     RenewIn,
+    RestoreIn,
 )
 from app.services.license_service import LicenseService
 
@@ -43,13 +44,16 @@ def list_licenses(
         Literal["expired", "urgent", "upcoming", "normal"] | None, Query(alias="status")
     ] = None,
     include_archived: bool = False,
+    archived_only: Annotated[
+        bool, Query(description="Only archived licences (the restore view)")
+    ] = False,
     sort: Literal["expiry", "branch", "number", "fee"] = "expiry",
     desc: bool = False,
     page: Annotated[int, Query(ge=1, le=100000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 25,
 ) -> LicensePage:
     return LicenseService(session).search(
-        q, branch_id, status_, include_archived, sort, desc, page, page_size
+        q, branch_id, status_, include_archived, sort, desc, page, page_size, archived_only
     )
 
 
@@ -94,3 +98,14 @@ def archive_license(
 ) -> Response:
     LicenseService(session).archive(license_id, body)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{license_id}/restore",
+    response_model=LicenseDetail,
+    summary="Restore an archived licence (Owner; reason required; audited)",
+)
+def restore_license(
+    license_id: uuid.UUID, body: RestoreIn, session: DbSession, _p: Update
+) -> LicenseDetail:
+    return LicenseService(session).restore(license_id, body)

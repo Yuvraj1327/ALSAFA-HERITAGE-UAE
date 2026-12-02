@@ -15,6 +15,7 @@ from app.schemas.hr import (
     EmployeeUpdate,
     LeaveSummary,
     LeaveUpdateIn,
+    RestoreIn,
     ReturnIn,
     StatusChangeIn,
 )
@@ -51,13 +52,16 @@ def list_employees(
         Literal["Active", "On Leave", "Visa Cancelled"] | None, Query(alias="status")
     ] = None,
     include_archived: bool = False,
+    archived_only: Annotated[
+        bool, Query(description="Only archived employees (the restore view)")
+    ] = False,
     sort: Literal["name", "branch", "role", "salary", "status", "created"] = "name",
     desc: bool = False,
     page: Annotated[int, Query(ge=1, le=100000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 25,
 ) -> EmployeePage:
     return EmployeeService(session).list(
-        q, branch_id, status_, include_archived, sort, desc, page, page_size
+        q, branch_id, status_, include_archived, sort, desc, page, page_size, archived_only
     )
 
 
@@ -118,3 +122,14 @@ def archive_employee(
 ) -> Response:
     EmployeeService(session).archive(employee_id, body)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{employee_id}/restore",
+    response_model=EmployeeDetail,
+    summary="Restore an archived employee (Owner; reason required; audited)",
+)
+def restore_employee(
+    employee_id: uuid.UUID, body: RestoreIn, session: DbSession, _p: Update
+) -> EmployeeDetail:
+    return EmployeeService(session).restore(employee_id, body)

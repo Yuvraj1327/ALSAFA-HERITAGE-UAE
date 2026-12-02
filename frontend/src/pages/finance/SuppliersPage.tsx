@@ -15,6 +15,7 @@ import type { SupplierFilters } from '@/services/finance.service'
 import type { Supplier } from '@/schemas/finance'
 import { formatAED } from '@/utils/format'
 import { SupplierDialog } from './SupplierDialog'
+import { SupplierRowActions } from './SupplierRowActions'
 
 const PAGE_SIZE = 25
 
@@ -85,6 +86,12 @@ export function SuppliersPage() {
         ) : (
           <StatusBadge status="neutral">Inactive</StatusBadge>
         ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      kind: 'actions',
+      cell: (r) => <SupplierRowActions supplier={r} />,
     },
   ]
 

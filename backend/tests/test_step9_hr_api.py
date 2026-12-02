@@ -488,6 +488,88 @@ def test_archive_is_not_a_delete(api, bid, admin) -> None:
     assert api.c.delete(f"{API}/employees/{e['id']}", headers=api.h()).status_code in (404, 405)
 
 
+def test_restore_employee(api, bid, admin) -> None:
+    """Restore clears the archive columns, needs a reason, is Owner-only, is audited and keeps the old reason."""
+    e = emp(api, bid, full_name="Comes Back", monthly_salary="1200.00")
+    eid = e["id"]
+    # restoring something that is not archived is refused
+    assert code(api.post(f"/employees/{eid}/restore", {"reason": "Returned"})) == "not_archived"
+    assert api.post(f"/employees/{eid}/archive", {"reason": "Left company"}).status_code == 204
+    assert api.get("/employees").json()["total"] == 0
+    # a Branch User cannot restore (no employees grant at all) and nothing changes
+    assert (
+        api.post(f"/employees/{eid}/restore", {"reason": "Returned"}, who="branch").status_code
+        == 403
+    )
+    assert admin.execute("select archived_at from public.employees where id=%s", (eid,)).fetchone()[
+        0
+    ]
+    # a reason is required
+    assert api.post(f"/employees/{eid}/restore", {}).status_code == 422
+    assert api.post(f"/employees/{eid}/restore", {"reason": "x"}).status_code == 422
+    r = api.post(f"/employees/{eid}/restore", {"reason": "Rehired after leave"})
+    assert r.status_code == 200, r.text
+    assert (
+        r.json()["employee"]["archived"] is False and r.json()["employee"]["archive_reason"] is None
+    )
+    row = admin.execute(
+        "select archived_at, archived_by, archive_reason, full_name, monthly_salary from public.employees where id=%s",
+        (eid,),
+    ).fetchone()
+    assert row[0] is None and row[1] is None and row[2] is None
+    assert row[3] == "Comes Back" and str(row[4]) == "1200.00"  # nothing else touched
+    assert api.get("/employees").json()["total"] == 1
+    # editable again, payroll-eligible again, and it can be archived once more
+    assert api.get("/employees/summary").json()["payroll_employees"] == 1
+    edit = {
+        "full_name": "Comes Back 2",
+        "branch_id": e["branch_id"],
+        "role_title": "Presser",
+        "monthly_salary": "1200.00",
+        "passport_expiry": e["passport_expiry"],
+        "visa_expiry": e["visa_expiry"],
+    }
+    assert api.put(f"/employees/{eid}", edit).status_code == 200
+    assert api.post(f"/employees/{eid}/archive", {"reason": "Left again"}).status_code == 204
+    # audit: the archive reason is preserved in the old values of the restore row, with the restore reason
+    rows = admin.execute(
+        "select reason, old_values->>'archive_reason', new_values->>'archive_reason' from public.audit_log "
+        "where table_name='employees' and record_id=%s and action='UPDATE' and reason='Rehired after leave'",
+        (eid,),
+    ).fetchall()
+    assert rows == [("Rehired after leave", "Left company", None)]
+    assert api.c.delete(f"{API}/employees/{eid}/restore", headers=api.h()).status_code in (404, 405)
+
+
+def test_archived_only_filter(api, bid) -> None:
+    """The restore view: archived_only lists exactly the archived rows; the default and include_archived are unchanged."""
+    keep = emp(api, bid, full_name="Stays Active")
+    gone = emp(api, bid, full_name="Archived One")
+    api.post(f"/employees/{gone['id']}/archive", {"reason": "Left company"})
+    names = lambda r: [i["full_name"] for i in r.json()["items"]]  # noqa: E731
+    assert names(api.get("/employees")) == ["Stays Active"]
+    assert names(api.get("/employees", archived_only="true")) == ["Archived One"]
+    assert names(api.get("/employees", include_archived="true")) == ["Archived One", "Stays Active"]
+    assert api.get("/employees", archived_only="true", who="branch").status_code == 403
+    assert keep["id"] != gone["id"]
+    lc = lic(api, bid, license_no="TL-AO-1")
+    lic(api, bid, license_no="TL-AO-2")
+    api.post(f"/trade-licenses/{lc['id']}/archive", {"reason": "Closed branch"})
+    nos = lambda r: [i["license_no"] for i in r.json()["items"]]  # noqa: E731
+    assert nos(api.get("/trade-licenses")) == ["TL-AO-2"]
+    assert nos(api.get("/trade-licenses", archived_only="true")) == ["TL-AO-1"]
+    assert sorted(nos(api.get("/trade-licenses", include_archived="true"))) == [
+        "TL-AO-1",
+        "TL-AO-2",
+    ]
+
+
+def test_restore_employee_unknown_and_unauthenticated(api) -> None:
+    assert api.post(f"/employees/{uuid.uuid4()}/restore", {"reason": "Returned"}).status_code == 404
+    r = api.c.post(f"{API}/employees/{uuid.uuid4()}/restore", json={"reason": "Returned"})
+    assert r.status_code == 401
+
+
 def test_audit_trail_records_user_and_reason(api, bid, admin, owner) -> None:
     e = emp(api, bid)
     api.post(f"/employees/{e['id']}/status", {"status": "Visa Cancelled", "reason": "Resigned"})
@@ -752,6 +834,58 @@ def test_license_archive(api, bid) -> None:
         == "license_archived"
     )
     lic(api, bid)  # the number can be reused once archived
+
+
+def test_restore_license(api, bid, admin) -> None:
+    lc = lic(api, bid, license_no="TL-RESTORE")
+    lid = lc["id"]
+    assert (
+        code(api.post(f"/trade-licenses/{lid}/restore", {"reason": "Reopened"})) == "not_archived"
+    )
+    assert (
+        api.post(f"/trade-licenses/{lid}/archive", {"reason": "Closed branch"}).status_code == 204
+    )
+    assert api.get("/trade-licenses").json()["total"] == 0
+    assert api.get("/trade-licenses", include_archived="true").json()["total"] == 1
+    assert (
+        api.post(f"/trade-licenses/{lid}/restore", {"reason": "Reopened"}, who="branch").status_code
+        == 403
+    )
+    assert api.post(f"/trade-licenses/{lid}/restore", {}).status_code == 422
+    r = api.post(f"/trade-licenses/{lid}/restore", {"reason": "Branch reopened"})
+    assert r.status_code == 200, r.text
+    assert r.json()["license"]["archived"] is False
+    assert admin.execute(
+        "select archived_at, archived_by, archive_reason from public.trade_licenses where id=%s",
+        (lid,),
+    ).fetchone() == (None, None, None)
+    assert api.get("/trade-licenses").json()["total"] == 1
+    # renewing works again after the restore
+    assert (
+        api.post(f"/trade-licenses/{lid}/renew", {"expected_expiry": lc["expiry_date"]}).status_code
+        == 200
+    )
+    rows = admin.execute(
+        "select old_values->>'archive_reason', new_values->>'archive_reason' from public.audit_log "
+        "where table_name='trade_licenses' and record_id=%s and reason='Branch reopened'",
+        (lid,),
+    ).fetchall()
+    assert rows == [("Closed branch", None)]
+
+
+def test_restore_license_blocked_when_number_reused(api, bid, admin) -> None:
+    """The number may be reused once archived (existing rule); restoring then would create a duplicate -> 409."""
+    old = lic(api, bid, license_no="TL-DUP")
+    assert (
+        api.post(f"/trade-licenses/{old['id']}/archive", {"reason": "Closed branch"}).status_code
+        == 204
+    )
+    lic(api, bid, license_no=" tl-dup ")  # same number, normalised
+    r = api.post(f"/trade-licenses/{old['id']}/restore", {"reason": "Reopened"})
+    assert r.status_code == 409 and code(r) == "duplicate_license"
+    assert admin.execute(
+        "select archived_at is not null from public.trade_licenses where id=%s", (old["id"],)
+    ).fetchone()[0]
 
 
 # ---------------------------------------------------------------- alerts

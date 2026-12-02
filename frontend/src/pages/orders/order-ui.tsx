@@ -34,6 +34,7 @@ export function OrderTable({
   error,
   onRetry,
   showBranch,
+  rowActions = false,
   emptyTitle = 'No orders to show',
   emptyDescription,
 }: {
@@ -43,12 +44,14 @@ export function OrderTable({
   error?: unknown
   onRetry?: () => void
   showBranch: boolean
+  /** Show the row-action menu (View / Edit / Cancel). */
+  rowActions?: boolean
   emptyTitle?: string
   emptyDescription?: string
 }) {
   return (
     <DataTable
-      columns={orderColumns({ showBranch })}
+      columns={orderColumns({ showBranch, rowActions })}
       rows={rows}
       getRowId={(o) => o.id}
       caption={caption}

@@ -9,6 +9,7 @@ import {
   createDailyReport,
   downloadReportsPdf,
   editDailyReport,
+  getDailyReport,
   getReportHistory,
   listDailyReports,
   listSupplierOptions,
@@ -31,6 +32,16 @@ export function useDailyReports(filters: ReportFilters) {
     queryFn: () => listDailyReports(filters),
     placeholderData: keepPreviousData,
     meta: { silent: true }, // the table shows its own error state with a retry button
+  })
+}
+
+/** One report by id (used when a link such as Shop Expenses -> "Edit in Daily Report" opens its edit dialog). */
+export function useDailyReport(id: string | null) {
+  return useQuery({
+    queryKey: ['daily-reports', 'detail', id],
+    queryFn: () => getDailyReport(id as string),
+    enabled: id !== null,
+    meta: { silent: true }, // the page shows its own message
   })
 }
 

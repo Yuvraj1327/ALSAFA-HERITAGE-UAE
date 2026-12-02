@@ -215,6 +215,7 @@ export function OrdersListPage() {
         error={list.error}
         onRetry={() => void list.refetch()}
         showBranch={canChoose}
+        rowActions
         emptyTitle="No orders match"
         emptyDescription="Change the filters or search, or create a new order."
       />

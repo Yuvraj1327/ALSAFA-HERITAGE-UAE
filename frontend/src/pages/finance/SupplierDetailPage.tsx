@@ -1,8 +1,18 @@
-import { ArrowLeft, Ban, CheckCircle2, CirclePlus, HandCoins, Pencil } from 'lucide-react'
+import {
+  ArrowLeft,
+  Ban,
+  CheckCircle2,
+  CirclePlus,
+  HandCoins,
+  Pencil,
+  Power,
+  PowerOff,
+} from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Can } from '@/auth/permission-guards'
+import { ActiveToggleDialog } from '@/components/common/active-toggle-dialog'
 import { DataTable, type DataTableColumn } from '@/components/common/data-table'
 import { ErrorState } from '@/components/common/error-state'
 import { LoadingState } from '@/components/common/loading-state'
@@ -18,11 +28,13 @@ import {
   useBalances,
   useSupplier,
   useSupplierEntries,
+  useUpdateSupplier,
   useVoidSupplierEntry,
 } from '@/hooks/use-finance'
 import type { SupplierEntry } from '@/schemas/finance'
 import { formatAED, formatDate } from '@/utils/format'
 import { SupplierDialog } from './SupplierDialog'
+import { supplierActiveBody } from './supplier-active'
 import { DueDialog, MarkPaidDialog, PaymentDialog } from './SupplierPayments'
 
 const PAGE_SIZE = 25
@@ -40,6 +52,8 @@ export function SupplierDetailPage() {
     ...(kind !== 'all' ? { kind } : {}),
   })
   const voidEntry = useVoidSupplierEntry()
+  const updateSupplier = useUpdateSupplier()
+  const [toggling, setToggling] = useState(false)
 
   const [editing, setEditing] = useState(false)
   const [paying, setPaying] = useState(false)
@@ -112,6 +126,10 @@ export function SupplierDetailPage() {
           <Can module="suppliers" action="update">
             <Button variant="outline" onClick={() => setEditing(true)}>
               <Pencil aria-hidden /> Edit
+            </Button>
+            <Button variant="outline" onClick={() => setToggling(true)}>
+              {s.is_active ? <PowerOff aria-hidden /> : <Power aria-hidden />}
+              {s.is_active ? 'Deactivate' : 'Activate'}
             </Button>
           </Can>
         </>
@@ -217,6 +235,21 @@ export function SupplierDetailPage() {
         onOpenChange={setEditing}
         supplier={s}
         openingEditable={false}
+      />
+      <ActiveToggleDialog
+        open={toggling}
+        onOpenChange={setToggling}
+        deactivating={s.is_active}
+        title={s.is_active ? `Deactivate ${s.name}?` : `Activate ${s.name}?`}
+        description={
+          s.is_active
+            ? 'An inactive supplier cannot take new dues and is not offered in new daily reports. Its ledger, payments and balance stay exactly as they are, and you can activate it again at any time.'
+            : 'The supplier can take new dues and is offered in daily reports again.'
+        }
+        onConfirm={async () => {
+          await updateSupplier.mutateAsync({ id: s.id, body: supplierActiveBody(s, !s.is_active) })
+          toast.success(s.is_active ? 'Supplier deactivated' : 'Supplier activated')
+        }}
       />
       <PaymentDialog supplier={s} open={paying} onOpenChange={setPaying} minDate={start} />
       <DueDialog supplier={s} open={due} onOpenChange={setDue} minDate={start} />

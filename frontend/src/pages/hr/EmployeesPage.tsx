@@ -14,6 +14,7 @@ import { Can } from '@/auth/permission-guards'
 import { DataTable, type DataTableColumn } from '@/components/common/data-table'
 import { Pagination } from '@/components/common/pagination'
 import { SectionCard } from '@/components/common/section-card'
+import { StatusBadge } from '@/components/common/status-badge'
 import { StatCard } from '@/components/common/stat-card'
 import { FormInput } from '@/components/forms/form-input'
 import { FormSelect } from '@/components/forms/form-select'
@@ -25,6 +26,7 @@ import { EMPLOYMENT_STATUSES, type Employee, type EmploymentStatus } from '@/sch
 import type { EmployeeFilters } from '@/services/hr.service'
 import { formatAED, formatDate } from '@/utils/format'
 import { EmployeeDialog } from './EmployeeDialog'
+import { EmployeeRowActions } from './EmployeeRowActions'
 import { EmploymentBadge, ExpiryBadge, LeaveBadge } from './shared'
 
 const PAGE_SIZE = 25
@@ -49,6 +51,7 @@ export function EmployeesPage() {
     EMPLOYMENT_STATUSES.includes(initial as EmploymentStatus) ? (initial as string) : 'all',
   )
   const [sortKey, setSortKey] = useState('name')
+  const [show, setShow] = useState<'active' | 'archived' | 'all'>('active')
   const [page, setPage] = useState(1)
   const [adding, setAdding] = useState(false)
   const sort = SORTS.find((s) => s.value === sortKey) ?? SORTS[0]!
@@ -61,6 +64,8 @@ export function EmployeesPage() {
     ...(q.trim() ? { q: q.trim() } : {}),
     ...(branch !== 'all' ? { branch_id: branch } : {}),
     ...(status !== 'all' ? { status: status as EmploymentStatus } : {}),
+    ...(show === 'archived' ? { archived_only: true } : {}),
+    ...(show === 'all' ? { include_archived: true } : {}),
   }
   const list = useEmployees(filters)
   const reset =
@@ -76,12 +81,15 @@ export function EmployeesPage() {
       key: 'n',
       header: 'Employee',
       cell: (r) => (
-        <Link
-          to={`/employees/${r.id}`}
-          className="font-medium text-primary underline-offset-4 hover:underline"
-        >
-          {r.full_name}
-        </Link>
+        <span className="inline-flex flex-wrap items-center gap-2">
+          <Link
+            to={`/employees/${r.id}`}
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {r.full_name}
+          </Link>
+          {r.archived ? <StatusBadge status="neutral">Archived</StatusBadge> : null}
+        </span>
       ),
     },
     { key: 'b', header: 'Branch', cell: (r) => r.branch_name },
@@ -113,6 +121,12 @@ export function EmployeesPage() {
       key: 'p',
       header: 'Passport',
       cell: (r) => <ExpiryBadge status={r.passport_status} days={r.passport_days_remaining} />,
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      kind: 'actions',
+      cell: (r) => <EmployeeRowActions employee={r} />,
     },
   ]
 
@@ -225,7 +239,7 @@ export function EmployeesPage() {
       ) : null}
 
       <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div className="relative">
             <FormInput
               label="Search"
@@ -262,6 +276,16 @@ export function EmployeesPage() {
             value={sortKey}
             onValueChange={reset(setSortKey)}
             options={SORTS.map((x) => ({ value: x.value, label: x.label }))}
+          />
+          <FormSelect
+            label="Show"
+            value={show}
+            onValueChange={(v) => reset(setShow)(v as 'active' | 'archived' | 'all')}
+            options={[
+              { value: 'active', label: 'Active employees' },
+              { value: 'archived', label: 'Archived employees' },
+              { value: 'all', label: 'Active and archived' },
+            ]}
           />
         </div>
         <DataTable

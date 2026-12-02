@@ -98,10 +98,13 @@ class HrRepository(BaseRepository):
         desc: bool,
         page: int,
         page_size: int,
+        archived_only: bool = False,
     ) -> tuple[list[Row], int]:
         where: list[str] = ["1 = 1"]
         p: dict[str, Any] = {"t": today}
-        if not include_archived:
+        if archived_only:
+            where.append("e.archived_at is not null")
+        elif not include_archived:
             where.append("e.archived_at is null")
         if q:
             where.append("e.full_name ilike :q")
@@ -226,6 +229,17 @@ from public.employees e where e.archived_at is null""",
             {"r": reason, "id": id_},
         )
 
+    def restore_employee(self, id_: uuid.UUID) -> None:
+        """Undo an archive: clears the three archive columns together (the CHECK needs them to move as one).
+        The audit trigger keeps the old archive reason / actor / time in audit_log."""
+        self.session.execute(
+            text(
+                "update public.employees set archived_at = null, archived_by = null, archive_reason = null"
+                " where id = :id and archived_at is not null"
+            ),
+            {"id": id_},
+        )
+
     # ---------------------------------------------------------------- visas & passports
     def compliance(
         self,
@@ -333,10 +347,13 @@ select l.*, b.name as branch_name, pu.full_name as updated_by_name,
         desc: bool,
         page: int,
         page_size: int,
+        archived_only: bool = False,
     ) -> tuple[list[Row], int]:
         where: list[str] = ["1 = 1"]
         p: dict[str, Any] = {"t": today}
-        if not include_archived:
+        if archived_only:
+            where.append("l.archived_at is not null")
+        elif not include_archived:
             where.append("l.archived_at is null")
         if q:
             where.append(
@@ -408,6 +425,28 @@ from public.trade_licenses l where l.archived_at is null""",
                 "update public.trade_licenses set archived_at = now(), archived_by = auth.uid(), archive_reason = :r where id = :id"
             ),
             {"r": reason, "id": id_},
+        )
+
+    def restore_license(self, id_: uuid.UUID) -> None:
+        self.session.execute(
+            text(
+                "update public.trade_licenses set archived_at = null, archived_by = null, archive_reason = null"
+                " where id = :id and archived_at is not null"
+            ),
+            {"id": id_},
+        )
+
+    def license_number_in_use(self, license_no: str, except_id: uuid.UUID) -> bool:
+        """Is this number held by another NON-archived licence? (Same normalisation as trade_licenses_no_uq.)"""
+        return (
+            self.session.execute(
+                text(
+                    "select 1 from public.trade_licenses where lower(btrim(license_no)) = lower(btrim(:n))"
+                    " and archived_at is null and id <> :id limit 1"
+                ),
+                {"n": license_no, "id": except_id},
+            ).first()
+            is not None
         )
 
     def insert_renewal(self, v: Row) -> uuid.UUID:
